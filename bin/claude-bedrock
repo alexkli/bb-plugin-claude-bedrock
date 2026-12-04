@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Claude Code executable for the Claude Code (Bedrock) provider. The plugin
+# Claude Code executable for the Claude Code on Amazon Bedrock provider. The plugin
 # points bb's Claude Code bridge here (BB_CLAUDE_CODE_EXECUTABLE) and passes the
 # real claude as CLAUDE_BEDROCK_CLAUDE. With Node.js available, claude runs
 # behind claude-cost-tap.mjs, which records each session's cost in the Bedrock

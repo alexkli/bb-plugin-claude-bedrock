@@ -1,5 +1,5 @@
 // Frontend of bb-plugin-claude-bedrock:
-// - provider icon for "Claude Code (Bedrock)" (provider id claude-bedrock): the
+// - provider icon for "Claude Code on Amazon Bedrock" (provider id claude-bedrock): the
 //   Claude mark with an AWS badge of about the same size. assets/logo.svg is the
 //   monochrome version (bb renders the branding icon as a single-colour shape);
 //   assets/icon-color.svg and assets/icon.png (256 px, for the marketplace) are

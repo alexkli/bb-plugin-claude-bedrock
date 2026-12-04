@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-claude-bedrock",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Run Claude Code threads on your AWS Bedrock account",
   "keywords": [
     "bb-plugin",
@@ -21,7 +21,7 @@
     "bbPluginSdk": ">=0.6.132"
   },
   "bb": {
-    "name": "Claude Bedrock provider",
+    "name": "Claude Code on Amazon Bedrock",
     "description": "Run Claude Code threads on your AWS Bedrock account",
     "branding": {
       "icon": "./assets/logo.svg"
@@ -33,7 +33,7 @@
       {
         "kind": "agent",
         "id": "claude-bedrock",
-        "displayName": "Claude Code (Bedrock)"
+        "displayName": "Claude Code on Amazon Bedrock"
       }
     ]
   },

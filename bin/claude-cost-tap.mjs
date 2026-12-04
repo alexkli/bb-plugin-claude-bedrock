@@ -5,7 +5,7 @@
 // to the Bedrock cost ledger
 // ($XDG_STATE_HOME/claude-bedrock/cost.jsonl, default ~/.local/state/...):
 //   { t: epoch ms, src: "bb-claude-code", acct: <credential>, key: <session id>:<pid>, usd: <running list-price USD> }
-// The ledger is shared with the Claude Bedrock ACP provider plugin and other
+// The ledger is shared with the Claude Code on Amazon Bedrock (ACP) plugin and other
 // tools; the plugin's usage entry sums it. Ledger failures never touch the stream.
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";

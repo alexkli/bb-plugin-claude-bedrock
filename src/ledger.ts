@@ -1,6 +1,6 @@
 // Bedrock cost ledger: ~/.local/state/claude-bedrock/cost.jsonl, shared by
-// the Claude Bedrock ACP provider plugin (src "bb", from its ACP proxy), the
-// Claude Bedrock provider plugin (src "bb-claude-code", from its claude
+// the Claude Code on Amazon Bedrock (ACP) plugin (src "bb", from its ACP proxy), the
+// Claude Code on Amazon Bedrock plugin (src "bb-claude-code", from its claude
 // wrapper) and optionally other tools (e.g. a Claude Code statusline for
 // terminal sessions, src "cli").
 // Each line: { t: epoch ms, src, acct, key, usd } where usd is Claude Code's

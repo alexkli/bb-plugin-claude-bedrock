@@ -1,6 +1,6 @@
 # bb-plugin-claude-bedrock
 
-**Claude Code (Bedrock)** as its own provider in [bb](https://getbb.app): Claude
+**Claude Code on Amazon Bedrock** as its own provider in [bb](https://getbb.app): Claude
 Code running against **Amazon Bedrock**, next to bb's normal Claude Code
 provider, which keeps using your Anthropic login.
 
@@ -11,18 +11,18 @@ meter. Only the backend differs.
 
 ## Screenshots
 
-**Claude Code (Bedrock)** in the model picker, with the Bedrock models Claude
+**Claude Code on Amazon Bedrock** in the model picker, with the Bedrock models Claude
 Code reports, and its estimated spend in the Provider usage panel (bottom
 left):
 
-![Model picker for Claude Code (Bedrock) listing Fable 5.2, Sonnet 5.5, Opus 5.5 and other Bedrock models; the Provider usage panel shows this month and today against the budget](docs/models.png)
+![Model picker for Claude Code on Amazon Bedrock listing Fable 5.2, Sonnet 5.5, Opus 5.5 and other Bedrock models; the Provider usage panel shows this month and today against the budget](docs/models.png)
 
 The plugin settings are organized into four sections: **AWS Bedrock** (API key,
 region, AWS profile), **Usage** (monthly budget and price factor), **Claude
 Code** (bb's standard Claude Code options), and **Additional options**
 (**Prompt on sandbox escape**).
 
-![Claude Bedrock provider settings](docs/settings.png)
+![Claude Code on Amazon Bedrock settings](docs/settings.png)
 
 ## Requirements
 
@@ -45,7 +45,7 @@ Code** (bb's standard Claude Code options), and **Additional options**
    bb plugin install .
    ```
 
-2. Open Settings → Plugins → **Claude Bedrock provider** and set:
+2. Open Settings → Plugins → **Claude Code on Amazon Bedrock** and set:
    - **Bedrock API key**. Stored in a `0600` secret file (never in the database
      or sent back to the frontend). Without it, the
      plugin uses the macOS keychain item `claude-bedrock-token` if present
@@ -53,7 +53,7 @@ Code** (bb's standard Claude Code options), and **Additional options**
      else the normal AWS credential chain; set **AWS profile** for that.
    - **AWS region**, default `us-east-1`.
 
-3. Pick **Claude Code (Bedrock)** in a new thread.
+3. Pick **Claude Code on Amazon Bedrock** in a new thread.
 
 ## Usage entry
 
@@ -75,7 +75,7 @@ bb's Claude Code bridge reports no cost, so the plugin records it itself: `bin/c
 `bin/claude-cost-tap.mjs`, which passes Claude Code's output through unchanged
 and appends each session's running cost to
 `${XDG_STATE_HOME:-~/.local/state}/claude-bedrock/cost.jsonl` (src
-`bb-claude-code`). That ledger is shared with the Claude Bedrock ACP provider
+`bb-claude-code`). That ledger is shared with the Claude Code on Amazon Bedrock (ACP)
 plugin and other tools. Each line names the Bedrock credential it was spent
 with: a 12-character SHA-256 fingerprint of the API key (never the key), or
 the AWS profile. The usage entry counts all lines for the credential this
@@ -122,7 +122,7 @@ This plugin's own code is small and sits outside `vendor/`:
   "Sonnet", so the bridge renames them in its model list responses
   (`src/model-names.ts`).
 - `app.tsx` draws the provider icon (the Claude mark with an AWS badge, in
-  color; the Claude Bedrock ACP provider plugin uses the same mark in
+  color; the Claude Code on Amazon Bedrock (ACP) plugin uses the same mark in
   monochrome, so the two are easy to tell apart) and renders the plugin's
   settings sections (**AWS Bedrock**, **Usage**, **Claude Code**, and
   **Additional options**).

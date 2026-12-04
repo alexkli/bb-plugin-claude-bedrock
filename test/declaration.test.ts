@@ -51,7 +51,7 @@ describe("bedrockDeclaration", () => {
 
   it("renames the provider and keeps upstream behavior", () => {
     expect(declaration.id).toBe(PROVIDER_ID);
-    expect(declaration.displayName).toBe("Claude Code (Bedrock)");
+    expect(declaration.displayName).toBe("Claude Code on Amazon Bedrock");
     expect(declaration.icon).toBe("./assets/logo.svg");
     expect(declaration.reasoningLevels).toEqual((upstreamDeclaration as any).reasoningLevels);
     expect(declaration.capabilities.permissionModes).toEqual((upstreamDeclaration as any).capabilities.permissionModes);

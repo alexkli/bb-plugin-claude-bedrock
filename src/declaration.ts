@@ -4,7 +4,7 @@ type Declaration = Parameters<BbPluginApi["providers"]["register"]>[0];
 type DeriveContext = { settings: Record<string, unknown> } & Record<string, unknown>;
 
 export const PROVIDER_ID = "claude-bedrock";
-export const DISPLAY_NAME = "Claude Code (Bedrock)";
+export const DISPLAY_NAME = "Claude Code on Amazon Bedrock";
 
 export interface BedrockDeclarationOptions {
   claudeSettings?: () => Record<string, unknown>;
@@ -32,8 +32,8 @@ export function bedrockDeclaration(upstream: Declaration, options: BedrockDeclar
     icon: "./assets/logo.svg",
     strings: {
       ...upstream.strings,
-      signInHint: "Set a Bedrock API key or AWS credentials in Settings → Plugins → Claude Bedrock provider.",
-      expiredHint: "Bedrock rejected the credentials. Update them in the Claude Bedrock provider settings, then reload.",
+      signInHint: "Set a Bedrock API key or AWS credentials in Settings → Plugins → Claude Code on Amazon Bedrock.",
+      expiredHint: "Bedrock rejected the credentials. Update them in the Claude Code on Amazon Bedrock settings, then reload.",
     },
     // health and installation checks stay; the usage check reads claude.ai limits
     maintenance: { ...upstream.maintenance, usage: false },
