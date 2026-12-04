@@ -102,7 +102,12 @@ export class SettingsStore {
   }
 
   bedrock(): BedrockSettings {
-    const parsed = bedrockSettingsSchema.safeParse({ ...BEDROCK_DEFAULTS, ...this.stored.bedrock });
+    // known keys only: the schema is strict, and a removed setting (such as the
+    // former global codeMode) must not reset everything to the defaults
+    const stored = Object.fromEntries(
+      Object.entries(this.stored.bedrock ?? {}).filter(([key]) => Object.hasOwn(BEDROCK_DEFAULTS, key)),
+    );
+    const parsed = bedrockSettingsSchema.safeParse({ ...BEDROCK_DEFAULTS, ...stored });
     return parsed.success ? parsed.data : BEDROCK_DEFAULTS;
   }
 

@@ -125,6 +125,15 @@ describe("SettingsStore", () => {
     expect(reloaded.claudeValues().commandDescriptionsEnabled).toBe(true);
   });
 
+  it("ignores stored keys of removed settings instead of resetting to defaults", async () => {
+    const kv = memoryKv();
+    await kv.storage.kv.set("settings.v1", { bedrock: { region: "us-west-2", priceFactor: 0.9, codeMode: true } });
+    const store = new SettingsStore(kv as never);
+    await store.load();
+    expect(store.bedrock()).toMatchObject({ region: "us-west-2", priceFactor: 0.9 });
+    expect(store.bedrock()).not.toHaveProperty("codeMode");
+  });
+
   it("normalizes empty region back to default", async () => {
     const store = new SettingsStore(memoryKv() as never);
     await store.load();
@@ -220,6 +229,58 @@ describe("promptOnSandboxEscape", () => {
       {},
     );
     expect((withoutSandbox.settings as Record<string, unknown> | undefined)?.permissions).toBeUndefined();
+  });
+});
+
+describe("codeMode", () => {
+  const baseArgs = {
+    cwd: "/tmp/work",
+    instructionMode: "append" as const,
+    permissionMode: "auto" as const,
+    permissionScope: "workspace" as const,
+    serviceTier: "default" as const,
+    workflowsEnabled: true,
+    chromeEnabled: false,
+    disable1MContext: false,
+    artifactsEnabled: false,
+    sandboxEnabled: true,
+  };
+
+  it("flows into session params and sets the Code Mode env in the --settings flag settings", () => {
+    const sessionParams = buildClaudeSessionParams({
+      threadId: "thr_1",
+      cwd: "/tmp/work",
+      instructionMode: "append",
+      options: {
+        approvalReviewer: "automatic",
+        permissionMode: "auto",
+        permissionScope: "workspace",
+        permissionEscalation: "ask",
+        providerOptions: { codeMode: true },
+      },
+    });
+    expect(sessionParams.codeMode).toBe(true);
+
+    const on = buildSessionOptions({ ...baseArgs, codeMode: true }, {});
+    expect(on.settings).toMatchObject({ env: { CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: "1" } });
+  });
+
+  it("leaves the flag settings env unset when off", () => {
+    const sessionParams = buildClaudeSessionParams({
+      threadId: "thr_1",
+      cwd: "/tmp/work",
+      instructionMode: "append",
+      options: {
+        approvalReviewer: "automatic",
+        permissionMode: "auto",
+        permissionScope: "workspace",
+        permissionEscalation: "ask",
+        providerOptions: {},
+      },
+    });
+    expect(sessionParams).not.toHaveProperty("codeMode");
+    const off = buildSessionOptions(baseArgs, {});
+    expect((off.settings as Record<string, unknown> | undefined)?.env).toBeUndefined();
   });
 });
 

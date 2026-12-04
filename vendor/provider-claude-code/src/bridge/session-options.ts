@@ -32,6 +32,7 @@ export interface BuildSessionOptionsArgs {
   artifactsEnabled: boolean;
   sandboxEnabled: boolean;
   promptOnSandboxEscape?: boolean;
+  codeMode?: boolean;
   memoryEnabled?: boolean;
 }
 
@@ -89,6 +90,11 @@ function buildFlagSettings(params: BuildSessionOptionsArgs): Settings {
     fastMode: params.serviceTier === "fast",
     ...(params.promptOnSandboxEscape && sandbox?.enabled
       ? { permissions: { ask: ["Bash(dangerouslyDisableSandbox:true)"] } }
+      : {}),
+    // claude -p / Agent SDK sessions enable Code Mode only from the --settings
+    // env block, not from the process environment.
+    ...(params.codeMode
+      ? { env: { CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: "1" } }
       : {}),
   };
 }

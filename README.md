@@ -20,7 +20,8 @@ left):
 The plugin settings are organized into four sections: **AWS Bedrock** (API key,
 region, AWS profile), **Usage** (monthly budget and price factor), **Claude
 Code** (bb's standard Claude Code options), and **Additional options**
-(**Prompt on sandbox escape**).
+(**Prompt on sandbox escape**). Code Mode is a per-thread toggle in the
+model picker.
 
 ![Claude Code on Amazon Bedrock settings](docs/settings.png)
 
@@ -134,6 +135,28 @@ This plugin's own code is small and sits outside `vendor/`:
   unsandboxed retries. Plumbed through `vendor/provider-claude-code`
   (`src/session-params.ts`, `src/bridge/commands.ts`,
   `src/bridge/session-options.ts`, `src/bridge/bridge.ts`).
+- **Code Mode.** Per-thread toggle (off by default) in the new-thread model
+  picker, next to the model and reasoning level, or
+  `bb thread spawn --option codeMode=true`. It turns on Claude Code's
+  experimental [Code Mode](https://code.claude.com/docs/en/code-mode), where
+  Claude writes JavaScript that runs several tool calls in one step. The
+  bridge adds it to each model's `model/list` entry as a `sessionOptions`
+  boolean; bb stores the choice with the thread and sends it on every command,
+  and the bridge copies it into `providerOptions.codeMode` on
+  `thread/start`, `thread/resume` and `thread/fork` (`src/code-mode.ts`,
+  `host.ts`). The vendored provider then passes
+  `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE` in the `env` block of the SDK flag
+  settings, the only place `claude -p` / Agent SDK sessions read it (not the
+  process environment). Code Mode is fixed for a session's lifetime (a Code
+  Mode session resumes only with it on), so turns don't carry it and each
+  thread keeps its own choice. Inside a thread the composer shows a fixed
+  "Code Mode: On/Off" entry (a one-value select the bridge reports as
+  `bb/session-options` state, since bb's in-thread menu can't disable a
+  boolean); its hover text explains why it can't change. Once options are
+  reported bb stops resending the selection, so the bridge records each
+  thread's value in `<bridge dataDir>/code-mode-threads.json` and uses it on
+  `thread/resume`. Works on Bedrock since Claude Code 2.1.331
+  (verified with 2.1.336: calls made from Code Mode get `toolu_cc_` ids).
 
 ## Staying in sync with bb
 

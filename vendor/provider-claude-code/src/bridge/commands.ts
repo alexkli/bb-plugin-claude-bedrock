@@ -60,6 +60,7 @@ export const claudeThreadStartParamsSchema = z.object({
   artifactsEnabled: z.boolean(),
   sandboxEnabled: z.boolean(),
   promptOnSandboxEscape: z.boolean().optional(),
+  codeMode: z.boolean().optional(),
   fullAccessApprovalsEnabled: z.boolean(),
   commandDescriptionsEnabled: z.boolean().optional(),
   memoryEnabled: z.boolean().optional(),

@@ -6,7 +6,8 @@
 //   this colored version. Keep them in sync.
 // - settings sections: AWS Bedrock (API key, region, profile), Usage (monthly
 //   budget, price factor), Claude Code (vendored provider-claude-code options),
-//   and Additional options (Prompt on sandbox escape).
+//   and Additional options (Prompt on sandbox escape). Code Mode is a per-thread
+//   option in the model picker (src/code-mode.ts), not a setting here.
 import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
 import { definePluginApp, useRpc } from "@get-bb/plugin-sdk/app";
 import type { appContract, BedrockSettings, SettingField, SettingsView, SettingValue } from "./src/contract";

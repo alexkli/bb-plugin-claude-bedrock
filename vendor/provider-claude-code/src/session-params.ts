@@ -79,6 +79,7 @@ export type ClaudeSessionExecutionOptions = RuntimePermissionPolicy & {
   artifactsEnabled: boolean;
   sandboxEnabled: boolean;
   promptOnSandboxEscape?: boolean | undefined;
+  codeMode?: boolean | undefined;
   fullAccessApprovalsEnabled: boolean;
   commandDescriptionsEnabled: boolean;
   memoryEnabled?: boolean | undefined;
@@ -146,6 +147,7 @@ function buildInternalSessionParams(
     ...(args.options.promptOnSandboxEscape !== undefined
       ? { promptOnSandboxEscape: args.options.promptOnSandboxEscape }
       : {}),
+    ...(args.options.codeMode ? { codeMode: true } : {}),
     fullAccessApprovalsEnabled: args.options.fullAccessApprovalsEnabled,
     commandDescriptionsEnabled: args.options.commandDescriptionsEnabled,
     memoryEnabled: args.options.memoryEnabled,
@@ -163,6 +165,7 @@ const claudeProviderOptionsSchema = z
     artifactsEnabled: z.boolean().optional(),
     sandboxEnabled: z.boolean().optional(),
     promptOnSandboxEscape: z.boolean().optional(),
+    codeMode: z.boolean().optional(),
     fullAccessApprovalsEnabled: z.boolean().optional(),
     commandDescriptionsEnabled: z.boolean().optional(),
     memoryEnabled: z.boolean().optional(),
@@ -213,6 +216,7 @@ export function buildClaudeSessionParams(
       artifactsEnabled: providerOptions.artifactsEnabled ?? false,
       sandboxEnabled: providerOptions.sandboxEnabled ?? true,
       promptOnSandboxEscape: providerOptions.promptOnSandboxEscape ?? false,
+      codeMode: providerOptions.codeMode ?? false,
       fullAccessApprovalsEnabled:
         providerOptions.fullAccessApprovalsEnabled ?? false,
       commandDescriptionsEnabled:

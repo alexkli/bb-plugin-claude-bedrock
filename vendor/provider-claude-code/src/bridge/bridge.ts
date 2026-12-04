@@ -1096,6 +1096,7 @@ function toSessionConstructionConfig(
       plugins: params.plugins,
       sandboxEnabled: params.sandboxEnabled,
       promptOnSandboxEscape: params.promptOnSandboxEscape ?? false,
+      codeMode: params.codeMode ?? false,
     },
   };
 }

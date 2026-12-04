@@ -3,7 +3,8 @@
 //
 // vendor/provider-claude-code is bb's built-in Claude Code provider, copied
 // verbatim (see vendor/UPSTREAM and scripts/sync-upstream.sh) with minimal
-// additions for promptOnSandboxEscape. This file runs that plugin with a
+// additions for promptOnSandboxEscape and codeMode (Code Mode is a per-thread
+// session option; host.ts and src/code-mode.ts). This file runs that plugin with a
 // slightly changed plugin API instead of patching its server.ts, so an
 // upstream sync stays straightforward:
 // - providers.register: own id, name, icon and sign-in copy; no claude.ai
