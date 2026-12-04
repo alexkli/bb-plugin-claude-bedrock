@@ -31,6 +31,7 @@ import upstream from "./vendor/provider-claude-code/server";
 import { appContract, type SettingsView } from "./src/contract";
 import { bedrockDeclaration, DISPLAY_NAME, PROVIDER_ID } from "./src/declaration";
 import { accountId } from "./src/ledger";
+import { awsAccountLabel } from "./src/aws-account";
 import { readSecretApiKey, SettingsStore, writeSecretApiKey } from "./src/settings";
 import { registerBedrockUsage } from "./src/usage";
 
@@ -187,6 +188,10 @@ export default async function plugin(bb: BbPluginApi) {
     async () => {
       const { apiKey, profile } = await credentials();
       return accountId(apiKey, profile);
+    },
+    async () => {
+      const { apiKey, profile } = await credentials();
+      return awsAccountLabel(accountId(apiKey, profile), apiKey, profile);
     },
   );
 

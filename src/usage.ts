@@ -59,6 +59,8 @@ export function registerBedrockUsage(
   readBudget: () => Promise<{ monthlyBudgetUsd: number; priceFactor: number }>,
   /** The ledger's name (accountId) for the Bedrock credential the plugin currently uses. */
   readAccount: () => Promise<string>,
+  /** The panel heading for that credential's AWS account ("AWS 123456789012"), or null for the plugin name. */
+  readAccountLabel: () => Promise<string | null> = async () => null,
 ): void {
   bb.rpc.register(usageRpcContract, {
     [LIST_RESOURCES]: async () => {
@@ -78,7 +80,7 @@ export function registerBedrockUsage(
     },
     [GET_RESOURCE]: async () => {
       const base = { accountKey: null, observedAt: Date.now() };
-      const meta = { plan: null, accountEmail: null, planLabel: "estimate" };
+      const meta = { plan: null, accountEmail: await readAccountLabel().catch(() => null), planLabel: "estimate" };
       let text = "";
       try {
         text = await readFile(LEDGER, "utf8");
