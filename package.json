@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-claude-bedrock",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Run Claude Code threads on your AWS Bedrock account",
   "keywords": [
     "bb-plugin",
@@ -10,7 +10,10 @@
     "provider"
   ],
   "license": "MIT",
-  "author": "Alexander Klimetschek",
+  "author": {
+    "name": "Alexander Klimetschek",
+    "url": "https://github.com/alexkli"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/alexkli/bb-plugin-claude-bedrock.git"
