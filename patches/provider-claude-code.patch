@@ -1,0 +1,163 @@
+diff --git a/vendor/provider-claude-code/src/bridge/bridge.ts b/vendor/provider-claude-code/src/bridge/bridge.ts
+index 493ef00..0cb9345 100644
+--- a/vendor/provider-claude-code/src/bridge/bridge.ts
++++ b/vendor/provider-claude-code/src/bridge/bridge.ts
+@@ -556,10 +556,13 @@ async function applyPermissionSettings(
+       ? params.additionalWorkspaceWriteRoots
+       : [];
+   const sandboxEnabled = params.sandboxEnabled ?? construction.sandboxEnabled;
++  const promptOnSandboxEscape =
++    params.promptOnSandboxEscape ?? construction.promptOnSandboxEscape ?? false;
+   if (
+     attachment.approvedPlanPermissionMode === params.permissionMode &&
+     construction.permissionScope === params.permissionScope &&
+     construction.sandboxEnabled === sandboxEnabled &&
++    (construction.promptOnSandboxEscape ?? false) === promptOnSandboxEscape &&
+     isDeepStrictEqual(
+       construction.additionalWorkspaceWriteRoots ?? [],
+       writeRoots,
+@@ -575,6 +578,7 @@ async function applyPermissionSettings(
+     permissionScope: params.permissionScope,
+     additionalWorkspaceWriteRoots: writeRoots,
+     sandboxEnabled,
++    promptOnSandboxEscape,
+   };
+   const rebuilt = buildSessionOptions(
+     {
+@@ -584,10 +588,20 @@ async function applyPermissionSettings(
+     },
+     attachment.sessionOptions.env ?? {},
+   );
++  const hadSandboxEscapeAsk =
++    (construction.promptOnSandboxEscape ?? false) &&
++    construction.sandboxEnabled;
++  const wantSandboxEscapeAsk =
++    promptOnSandboxEscape && rebuilt.sandbox?.enabled === true;
+   const permissionSettings = {
+     sandbox: rebuilt.sandbox ?? { enabled: false },
+     permissions: {
+       additionalDirectories: [...(rebuilt.additionalDirectories ?? [])],
++      ...(wantSandboxEscapeAsk
++        ? { ask: ["Bash(dangerouslyDisableSandbox:true)"] }
++        : hadSandboxEscapeAsk
++          ? { ask: [] }
++          : {}),
+     },
+   };
+   attachment.sessionPermissionGrants = [];
+@@ -1081,6 +1095,8 @@ function toSessionConstructionConfig(
+       permissionScope: params.permissionScope,
+       plugins: params.plugins,
+       sandboxEnabled: params.sandboxEnabled,
++      promptOnSandboxEscape: params.promptOnSandboxEscape ?? false,
++      codeMode: params.codeMode ?? false,
+     },
+   };
+ }
+diff --git a/vendor/provider-claude-code/src/bridge/commands.ts b/vendor/provider-claude-code/src/bridge/commands.ts
+index 28ab2a2..e54ee9a 100644
+--- a/vendor/provider-claude-code/src/bridge/commands.ts
++++ b/vendor/provider-claude-code/src/bridge/commands.ts
+@@ -59,6 +59,8 @@ export const claudeThreadStartParamsSchema = z.object({
+   disable1MContext: z.boolean(),
+   artifactsEnabled: z.boolean(),
+   sandboxEnabled: z.boolean(),
++  promptOnSandboxEscape: z.boolean().optional(),
++  codeMode: z.boolean().optional(),
+   fullAccessApprovalsEnabled: z.boolean(),
+   commandDescriptionsEnabled: z.boolean().optional(),
+   memoryEnabled: z.boolean().optional(),
+@@ -92,6 +94,7 @@ export const claudeTurnStartParamsSchema = z.object({
+   disable1MContext: z.boolean().optional(),
+   artifactsEnabled: z.boolean().optional(),
+   sandboxEnabled: z.boolean().optional(),
++  promptOnSandboxEscape: z.boolean().optional(),
+   fullAccessApprovalsEnabled: z.boolean().optional(),
+   commandDescriptionsEnabled: z.boolean().optional(),
+   memoryEnabled: z.boolean().optional(),
+diff --git a/vendor/provider-claude-code/src/bridge/session-options.ts b/vendor/provider-claude-code/src/bridge/session-options.ts
+index 9c2ab27..3238103 100644
+--- a/vendor/provider-claude-code/src/bridge/session-options.ts
++++ b/vendor/provider-claude-code/src/bridge/session-options.ts
+@@ -31,6 +31,8 @@ export interface BuildSessionOptionsArgs {
+   disable1MContext: boolean;
+   artifactsEnabled: boolean;
+   sandboxEnabled: boolean;
++  promptOnSandboxEscape?: boolean;
++  codeMode?: boolean;
+   memoryEnabled?: boolean;
+ }
+ 
+@@ -80,11 +82,20 @@ export function toSdkEffort(
+ }
+ 
+ function buildFlagSettings(params: BuildSessionOptionsArgs): Settings {
++  const sandbox = buildWorkspaceWriteSandbox(params);
+   return {
+     autoMemoryEnabled: params.memoryEnabled ?? true,
+     enableWorkflows: params.workflowsEnabled,
+     ultracode: params.reasoningLevel === "ultracode",
+     fastMode: params.serviceTier === "fast",
++    ...(params.promptOnSandboxEscape && sandbox?.enabled
++      ? { permissions: { ask: ["Bash(dangerouslyDisableSandbox:true)"] } }
++      : {}),
++    // claude -p / Agent SDK sessions enable Code Mode only from the --settings
++    // env block, not from the process environment.
++    ...(params.codeMode
++      ? { env: { CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: "1" } }
++      : {}),
+   };
+ }
+ 
+diff --git a/vendor/provider-claude-code/src/session-params.ts b/vendor/provider-claude-code/src/session-params.ts
+index cbf39ca..268154e 100644
+--- a/vendor/provider-claude-code/src/session-params.ts
++++ b/vendor/provider-claude-code/src/session-params.ts
+@@ -78,6 +78,8 @@ export type ClaudeSessionExecutionOptions = RuntimePermissionPolicy & {
+   disable1MContext: boolean;
+   artifactsEnabled: boolean;
+   sandboxEnabled: boolean;
++  promptOnSandboxEscape?: boolean | undefined;
++  codeMode?: boolean | undefined;
+   fullAccessApprovalsEnabled: boolean;
+   commandDescriptionsEnabled: boolean;
+   memoryEnabled?: boolean | undefined;
+@@ -142,6 +144,10 @@ function buildInternalSessionParams(
+     disable1MContext: args.options.disable1MContext,
+     artifactsEnabled: args.options.artifactsEnabled,
+     sandboxEnabled: args.options.sandboxEnabled,
++    ...(args.options.promptOnSandboxEscape !== undefined
++      ? { promptOnSandboxEscape: args.options.promptOnSandboxEscape }
++      : {}),
++    ...(args.options.codeMode ? { codeMode: true } : {}),
+     fullAccessApprovalsEnabled: args.options.fullAccessApprovalsEnabled,
+     commandDescriptionsEnabled: args.options.commandDescriptionsEnabled,
+     memoryEnabled: args.options.memoryEnabled,
+@@ -158,6 +164,8 @@ const claudeProviderOptionsSchema = z
+     disable1MContext: z.boolean().optional(),
+     artifactsEnabled: z.boolean().optional(),
+     sandboxEnabled: z.boolean().optional(),
++    promptOnSandboxEscape: z.boolean().optional(),
++    codeMode: z.boolean().optional(),
+     fullAccessApprovalsEnabled: z.boolean().optional(),
+     commandDescriptionsEnabled: z.boolean().optional(),
+     memoryEnabled: z.boolean().optional(),
+@@ -207,6 +215,8 @@ export function buildClaudeSessionParams(
+       disable1MContext: providerOptions.disable1MContext ?? false,
+       artifactsEnabled: providerOptions.artifactsEnabled ?? false,
+       sandboxEnabled: providerOptions.sandboxEnabled ?? true,
++      promptOnSandboxEscape: providerOptions.promptOnSandboxEscape ?? false,
++      codeMode: providerOptions.codeMode ?? false,
+       fullAccessApprovalsEnabled:
+         providerOptions.fullAccessApprovalsEnabled ?? false,
+       commandDescriptionsEnabled:
+@@ -267,6 +277,9 @@ export function buildClaudeTurnParams(
+     disable1MContext: providerOptions.disable1MContext,
+     artifactsEnabled: providerOptions.artifactsEnabled,
+     sandboxEnabled: providerOptions.sandboxEnabled,
++    ...(providerOptions.promptOnSandboxEscape !== undefined
++      ? { promptOnSandboxEscape: providerOptions.promptOnSandboxEscape }
++      : {}),
+     fullAccessApprovalsEnabled: providerOptions.fullAccessApprovalsEnabled,
+     commandDescriptionsEnabled: providerOptions.commandDescriptionsEnabled,
+     memoryEnabled: providerOptions.memoryEnabled,

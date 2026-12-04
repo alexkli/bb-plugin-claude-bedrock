@@ -89,8 +89,9 @@ the machine; without it, `claude` runs directly and nothing is recorded.
 
 `vendor/provider-claude-code` is bb's built-in Claude Code provider
 (`plugins/provider-claude-code` in [get-bb/bb](https://github.com/get-bb/bb),
-MIT), copied verbatim at a bb release; `vendor/UPSTREAM` names the tag and
-commit. bb maintains that plugin as forkable: a copy builds and tests with
+MIT), copied at a bb release; `vendor/UPSTREAM` names the tag and commit.
+Its only local edits are in `patches/provider-claude-code.patch` (the
+`promptOnSandboxEscape` and `codeMode` plumbing), which every sync re-applies. bb maintains that plugin as forkable: a copy builds and tests with
 public packages only.
 
 This plugin's own code is small and sits outside `vendor/`:
@@ -161,7 +162,18 @@ This plugin's own code is small and sits outside `vendor/`:
 ## Staying in sync with bb
 
 `scripts/sync-upstream.sh <tag>` replaces `vendor/` with bb's provider at a
-release tag, e.g. `scripts/sync-upstream.sh desktop-v0.49.0`. Then:
+release tag, e.g. `scripts/sync-upstream.sh desktop-v0.49.0`, and re-applies
+`patches/provider-claude-code.patch`. If parts of the patch no longer fit, it
+applies the rest, leaves `.rej` files next to the affected files and exits
+with code 3: port those hunks by hand, then run
+`scripts/sync-upstream.sh --save-patch` and delete the `.rej` files.
+
+After any change to `vendor/` itself, run `scripts/sync-upstream.sh
+--save-patch` to rewrite the patch as `vendor/` against the pristine upstream
+at `vendor/UPSTREAM`'s tag (it fetches that tag). `test/vendor-patch.test.ts`
+fails when `vendor/` no longer contains the patch.
+
+Then:
 
 ```sh
 npm install
@@ -172,7 +184,8 @@ bb plugin build
 
 The GitHub workflow `.github/workflows/sync-upstream.yml` does this every week
 for the newest `desktop-v*` release and opens a pull request when the provider
-changed. Review upstream's diff before merging, in particular changes to
+changed; the pull request says whether the patch applied and, if not, which
+files to port. Review upstream's diff before merging, in particular changes to
 `server.ts` and `src/host.ts`, and keep `package.json`'s dependency ranges in
 step with upstream's. Permission and security fixes should be merged promptly.
 
