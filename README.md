@@ -27,7 +27,7 @@ model picker.
 
 ## Requirements
 
-- bb 0.49 or later.
+- bb 0.51 or later.
 - [Claude Code](https://claude.com/claude-code) installed on the machine (`claude`).
 - Access to the Anthropic models on Amazon Bedrock, with a
   [Bedrock API key](https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html)
