@@ -17,7 +17,7 @@ A weekly job in the plugin's repository picks up new bb releases of the provider
 
 ## Requirements
 
-- bb 0.49 or later
+- bb 0.51 or later
 - Claude Code installed on the machine; Node.js for the spend estimate
 - Access to the Anthropic models on Amazon Bedrock, with a Bedrock API key or AWS credentials. On macOS the plugin can also read the key from the keychain.
 
