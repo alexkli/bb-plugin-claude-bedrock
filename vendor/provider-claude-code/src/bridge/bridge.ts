@@ -634,8 +634,18 @@ async function applyPermissionSettings(
     },
     attachment.sessionOptions.env ?? {},
   );
+  const hadSandboxEscapeAsk =
+    (construction.promptOnSandboxEscape ?? false) &&
+    construction.sandboxEnabled;
+  const wantSandboxEscapeAsk =
+    promptOnSandboxEscape && rebuilt.sandbox?.enabled === true;
   const permissions = {
     additionalDirectories: [...(rebuilt.additionalDirectories ?? [])],
+    ...(wantSandboxEscapeAsk
+      ? { ask: ["Bash(dangerouslyDisableSandbox:true)"] }
+      : hadSandboxEscapeAsk
+        ? { ask: [] }
+        : {}),
   };
   const permissionSettings = {
     ...(rebuilt.sandbox ? { sandbox: rebuilt.sandbox } : {}),
