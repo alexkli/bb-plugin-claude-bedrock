@@ -132,6 +132,7 @@ import {
   getAllowedToolNames,
   type ToolCallForwarder,
 } from "./tool-proxy-mcp.js";
+import { buildContributedMcpServers } from "./contributed-mcp-servers.js";
 import { BB_BRIDGE_MCP_SERVER_NAME } from "../tool-classification.js";
 import {
   type ClaudeInteractiveResponse,
@@ -300,6 +301,7 @@ interface ThreadSession {
 }
 
 interface ThreadAttachment {
+  canResumeProviderSession: boolean;
   envSignature: string;
   sessionConstructionConfig: SessionConstructionConfig;
   sessionOptions: SdkSessionOptions;
@@ -318,6 +320,7 @@ interface ThreadAttachment {
 }
 
 interface CreateThreadAttachmentArgs {
+  canResumeProviderSession: boolean;
   permissionEscalation: PermissionEscalation | null;
   permissionMode: ClaudePermissionMode;
   liveSettings: ClaudeLiveSessionSettings;
@@ -340,6 +343,7 @@ interface CanonicalTurnAcceptance {
 interface SessionConstructionConfig {
   config: ThreadResumeParams["config"];
   dynamicTools: ThreadResumeParams["dynamicTools"];
+  mcpServers: ThreadResumeParams["mcpServers"];
   sessionOptions: Omit<
     BuildSessionOptionsArgs,
     | "memoryEnabled"
@@ -630,22 +634,16 @@ async function applyPermissionSettings(
     },
     attachment.sessionOptions.env ?? {},
   );
-  const hadSandboxEscapeAsk =
-    (construction.promptOnSandboxEscape ?? false) &&
-    construction.sandboxEnabled;
-  const wantSandboxEscapeAsk =
-    promptOnSandboxEscape && rebuilt.sandbox?.enabled === true;
-  const permissionSettings = {
-    sandbox: rebuilt.sandbox ?? { enabled: false },
-    permissions: {
-      additionalDirectories: [...(rebuilt.additionalDirectories ?? [])],
-      ...(wantSandboxEscapeAsk
-        ? { ask: ["Bash(dangerouslyDisableSandbox:true)"] }
-        : hadSandboxEscapeAsk
-          ? { ask: [] }
-          : {}),
-    },
+  const permissions = {
+    additionalDirectories: [...(rebuilt.additionalDirectories ?? [])],
   };
+  const permissionSettings = {
+    ...(rebuilt.sandbox ? { sandbox: rebuilt.sandbox } : {}),
+    permissions,
+  };
+  const sandboxTurnedOff =
+    attachment.sessionOptions.sandbox !== undefined &&
+    rebuilt.sandbox === undefined;
   attachment.sessionPermissionGrants = [];
   const resident = attachment.residentSession;
   const needsRestart =
@@ -666,10 +664,7 @@ async function applyPermissionSettings(
     typeof attachment.sessionOptions.settings === "object"
       ? attachment.sessionOptions.settings
       : {};
-  attachment.sessionOptions.settings = {
-    ...currentSettings,
-    ...permissionSettings,
-  };
+  attachment.sessionOptions.settings = { ...currentSettings, permissions };
   attachment.sessionOptions.permissionMode = permissionMode;
   attachment.sessionOptions.allowBypassPermissions =
     rebuilt.allowBypassPermissions;
@@ -687,6 +682,11 @@ async function applyPermissionSettings(
   if (resident && needsRestart) {
     resident.restartBeforeNextTurn = {
       reason: "Claude Code permissions changed",
+      showRuntimeNote: false,
+    };
+  } else if (resident && sandboxTurnedOff) {
+    resident.restartBeforeNextTurn = {
+      reason: "Claude Code sandbox turned off",
       showRuntimeNote: false,
     };
   } else if (resident && writeRootRemoved) {
@@ -1108,6 +1108,7 @@ function emitCanonicalTurnInputAccepted(
   threadId: string,
   promptId: string,
 ): void {
+  threadSession.attachment.canResumeProviderSession = true;
   threadSession.contextUsageCollector.invalidate();
   threadSession.translator.trackPushedPrompt(threadId, promptId);
   sendThreadDeltas(
@@ -1139,6 +1140,7 @@ function toSessionConstructionConfig(
   return {
     config: params.config,
     dynamicTools: params.dynamicTools,
+    mcpServers: params.mcpServers,
     sessionOptions: {
       additionalWorkspaceWriteRoots: params.additionalWorkspaceWriteRoots,
       baseInstructions: params.baseInstructions,
@@ -1210,6 +1212,7 @@ function createThreadAttachment(
   args: CreateThreadAttachmentArgs,
 ): ThreadAttachment {
   const attachment: ThreadAttachment = {
+    canResumeProviderSession: args.canResumeProviderSession,
     envSignature: environmentSignature(
       readConfigEnvOverrides(args.sessionConstructionConfig.config),
     ),
@@ -1563,7 +1566,12 @@ function replaceThreadSession(args: ReplaceThreadSessionArgs): ThreadSession {
 
   const replacementSession = createThreadSession(args.attachment);
   args.attachment.residentSession = replacementSession;
-  startResidentThreadSession(args.attachment, args.providerThreadId);
+  startResidentThreadSession(
+    args.attachment,
+    args.attachment.canResumeProviderSession
+      ? args.providerThreadId
+      : undefined,
+  );
   sendThreadIdentity(args.threadId, args.providerThreadId);
   sendSessionReset(args.threadId, "kept");
   return replacementSession;
@@ -2647,6 +2655,7 @@ async function handleRequest(request: ClaudeCodeJsonRpcRequest): Promise<void> {
           steerMode: "inject",
           skills: { configure: true },
           commands: { list: true },
+          mcpServers: { http: true },
         },
       };
       sendResult(request.id, result);
@@ -2778,20 +2787,21 @@ async function handleRequest(request: ClaudeCodeJsonRpcRequest): Promise<void> {
   }
 }
 
-function attachThreadSession(
+async function attachThreadSession(
   id: string | number,
   params: SessionConstructionParams,
   providerThreadId: string,
   origin: "start" | "resume" | "fork",
   forkBoundary: string | null,
-): void {
+  resumeProviderSession = origin !== "start",
+): Promise<void> {
   const threadIdRef = { current: params.threadId };
   const env = {
     ...buildSessionEnv(readConfigEnvOverrides(params.config)),
     ...forkBoundaryEnv(forkBoundary),
   };
   const sessionOptions = buildTrackedSessionOptions(params, env, threadIdRef);
-  if (origin === "start") {
+  if (!resumeProviderSession) {
     sessionOptions.sessionId = providerThreadId;
   }
   sessionOptions.canUseTool = createCanUseTool(threadIdRef);
@@ -2804,8 +2814,19 @@ function attachThreadSession(
     sessionOptions.mcpServers = { [BB_BRIDGE_MCP_SERVER_NAME]: mcpServer };
     sessionOptions.allowedTools = getAllowedToolNames(params.dynamicTools);
   }
+  const contributedMcpServers = buildContributedMcpServers(
+    params.mcpServers ?? [],
+    (message) => process.stderr.write(`claude bridge: ${message}\n`),
+  );
+  if (Object.keys(contributedMcpServers).length > 0) {
+    sessionOptions.mcpServers = {
+      ...contributedMcpServers,
+      ...sessionOptions.mcpServers,
+    };
+  }
 
   const attachment = createThreadAttachment({
+    canResumeProviderSession: resumeProviderSession,
     liveSettings: toInitialLiveSessionSettings(params),
     permissionEscalation: params.permissionEscalation,
     permissionMode: params.permissionMode,
@@ -2817,10 +2838,22 @@ function attachThreadSession(
     threadIdRef,
   });
   threadAttachments.set(params.threadId, attachment);
-  startResidentThreadSession(
-    attachment,
-    origin === "start" ? undefined : providerThreadId,
-  );
+  try {
+    const threadSession = startResidentThreadSession(
+      attachment,
+      resumeProviderSession ? providerThreadId : undefined,
+    );
+    if (!resumeProviderSession) {
+      await threadSession.session.waitForInitialization();
+    }
+  } catch (error) {
+    await closeThreadSession({
+      graceful: false,
+      message: "Claude session failed to initialize",
+      threadId: params.threadId,
+    });
+    throw error;
+  }
 
   sendThreadIdentity(params.threadId, providerThreadId);
   sendSessionReset(params.threadId, origin === "resume" ? "kept" : "replaced");
@@ -2840,7 +2873,7 @@ async function handleThreadStart(
     });
   }
 
-  attachThreadSession(id, params, randomUUID(), "start", null);
+  await attachThreadSession(id, params, randomUUID(), "start", null);
 }
 
 async function handleThreadResume(
@@ -2911,12 +2944,16 @@ async function handleThreadResume(
     });
   }
 
-  attachThreadSession(
+  const resumeProviderSession =
+    existing?.providerThreadId !== requestedProviderThreadId ||
+    existing.canResumeProviderSession;
+  await attachThreadSession(
     id,
     params,
     requestedProviderThreadId,
     "resume",
     forkBoundary,
+    resumeProviderSession,
   );
 }
 
@@ -2969,7 +3006,13 @@ async function handleThreadFork(
     return;
   }
 
-  attachThreadSession(id, params, forkedProviderThreadId, "fork", forkBoundary);
+  await attachThreadSession(
+    id,
+    params,
+    forkedProviderThreadId,
+    "fork",
+    forkBoundary,
+  );
 }
 
 async function toClaudeSessionParams(
@@ -2994,6 +3037,7 @@ async function toClaudeSessionParams(
     options: params.options,
     instructionMode: params.instructionMode,
     dynamicTools: params.dynamicTools,
+    mcpServers: params.mcpServers,
     skillRoots: roots,
   });
 }
@@ -3064,6 +3108,7 @@ async function runTurnInput(
   }
 
   try {
+    await threadSession.session.waitForInitialization();
     const promptId = await pushPromptInput(
       threadSession,
       promptText,
