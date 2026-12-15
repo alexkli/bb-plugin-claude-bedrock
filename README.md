@@ -27,7 +27,7 @@ model picker.
 
 ## Requirements
 
-- bb 0.51 or later.
+- bb 0.52 or later.
 - [Claude Code](https://claude.com/claude-code) installed on the machine (`claude`).
 - Access to the Anthropic models on Amazon Bedrock, with a
   [Bedrock API key](https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html)
@@ -171,7 +171,10 @@ with code 3: port those hunks by hand, then run
 After any change to `vendor/` itself, run `scripts/sync-upstream.sh
 --save-patch` to rewrite the patch as `vendor/` against the pristine upstream
 at `vendor/UPSTREAM`'s tag (it fetches that tag). `test/vendor-patch.test.ts`
-fails when `vendor/` no longer contains the patch.
+fails when `vendor/` no longer contains the patch, and
+`test/sandbox-escape.test.ts` when the sandbox-escape ask rule no longer
+survives a mid-thread permission change and the restart after it (a patch
+can still apply while upstream code around it has changed).
 
 Then:
 
